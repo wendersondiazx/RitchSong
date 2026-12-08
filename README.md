@@ -1,4 +1,4 @@
-# RichSong
+# Forkut RichSong
 
 Programa para Windows que fica rodando em segundo plano, perto do relógio, e envia para um servidor a música que está tocando no **aplicativo do Spotify** do computador. Escrito em C++17 com Qt 6.
 
