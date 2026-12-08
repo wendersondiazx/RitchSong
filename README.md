@@ -567,7 +567,7 @@ respectivos proprietários.
 
 Desenvolvido por **Wenderson Dias**
 
-Originalmente desenvolvido para o ecossistema **Forkut**.
+Originalmente desenvolvido para a rede social de comunidades **Forkut**.
 
 <br>
 
