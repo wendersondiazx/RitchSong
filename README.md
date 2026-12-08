@@ -33,7 +33,7 @@ o que você está ouvindo no Spotify em tempo real.
 
 ---
 
-## 📖 Visão geral
+##  Visão geral
 
 O **Forkut RichSong** é uma aplicação desktop para Windows,
 desenvolvida em **C++17 e Qt 6**, que identifica a música
@@ -55,7 +55,7 @@ pode integrá-la ao seu próprio projeto.
 
 ---
 
-## 🌐 O projeto Forkut
+##  O projeto Forkut
 
 O [Forkut](https://forkut.net) é uma rede social independente
 inspirada no clássico Orkut, desenvolvida com foco em
@@ -80,26 +80,26 @@ o que está ouvindo, sem complicações.
 
 ---
 
-## ✨ Recursos
+##  Recursos
 
-- 🎵 Detecção automática da música reproduzida no Spotify.
-- ⚡ Envio de alterações de reprodução ao servidor.
-- 🖥️ Aplicação desktop nativa em C++.
-- 🔐 Armazenamento de credenciais protegido por DPAPI.
-- 🔗 Pareamento de conta diretamente pelo navegador.
-- 🔄 Reconexão automática em caso de falhas de rede.
-- 📡 Comunicação HTTP com payloads JSON.
-- 🧵 Processamento assíncrono em thread dedicada.
-- 📌 Integração com a bandeja do Windows.
-- 🚀 Inicialização automática com o sistema operacional.
-- 📦 Instalação sem privilégios administrativos.
-- 🛡️ Controle de instância única.
-- 🌍 Compatibilidade com servidores personalizados.
-- 🔒 Nenhum acesso às credenciais do Spotify.
+-  Detecção automática da música reproduzida no Spotify.
+-  Envio de alterações de reprodução ao servidor.
+-  Aplicação desktop nativa em C++.
+-  Armazenamento de credenciais protegido por DPAPI.
+-  Pareamento de conta diretamente pelo navegador.
+-  Reconexão automática em caso de falhas de rede.
+-  Comunicação HTTP com payloads JSON.
+-  Processamento assíncrono em thread dedicada.
+-  Integração com a bandeja do Windows.
+-  Inicialização automática com o sistema operacional.
+-  Instalação sem privilégios administrativos.
+-  Controle de instância única.
+-  Compatibilidade com servidores personalizados.
+-  Nenhum acesso às credenciais do Spotify.
 
 ---
 
-## 🏗️ Arquitetura
+##  Arquitetura
 
 O RichSong utiliza os controles de mídia disponibilizados
 nativamente pelo Windows através do
@@ -179,7 +179,7 @@ de indisponibilidade do servidor.
 
 ---
 
-## 🔐 Autenticação e pareamento
+##  Autenticação e pareamento
 
 O RichSong utiliza um fluxo de autorização por dispositivo,
 eliminando a necessidade de inserir senhas diretamente
@@ -213,7 +213,7 @@ criptográfica nativa do Windows.
 
 ---
 
-## 🔌 Integração com servidores
+##  Integração com servidores
 
 O RichSong pode ser conectado a qualquer servidor
 que implemente o protocolo descrito nesta seção.
@@ -454,7 +454,7 @@ Reconectar uma conta:
 
 ---
 
-## 📂 Estrutura do projeto
+##  Estrutura do projeto
 
 ```text
 RichSong/
@@ -487,7 +487,7 @@ RichSong/
 
 ---
 
-## 📦 Instalação
+##  Instalação
 
 O RichSong é instalado no diretório do próprio usuário:
 
@@ -537,7 +537,7 @@ autenticadas com o servidor configurado.
 
 ---
 
-## 🤝 Contribuições
+##  Contribuições
 
 Contribuições, sugestões, melhorias e correções
 são bem-vindas.
@@ -550,7 +550,7 @@ Pull Requests também são bem-vindos.
 
 ---
 
-## 📄 Aviso legal
+##  Aviso legal
 
 O RichSong é um projeto independente e não possui
 afiliação, patrocínio ou associação oficial com
