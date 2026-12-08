@@ -1,132 +1,581 @@
-# Forkut RichSong
+<div align="center">
 
-Programa para Windows que fica rodando em segundo plano, perto do relógio, e envia para um servidor a música que está tocando no **aplicativo do Spotify** do computador. Escrito em C++17 com Qt 6.
+# 🎵 Forkut RichSong
 
-Ele não pede login do Spotify, não usa a API do Spotify e não lê nada da sua conta. Lê só o que o próprio Windows já mostra sobre a música que está tocando.
+**Your music. Your profile. In real time.**
 
-## Por que ele existe
+Uma aplicação desktop leve, nativa e independente para compartilhar
+o que você está ouvindo no Spotify em tempo real.
 
-O RichSong nasceu no **Forkut**, uma rede social pessoal inspirada no velho Orkut. O perfil de cada pessoa tem um cartão "ouvindo agora", e a gente queria que ele mostrasse a música do Spotify em tempo real.
+![C++](https://img.shields.io/badge/C%2B%2B-17-00599C?style=for-the-badge&logo=cplusplus&logoColor=white)
+![Qt](https://img.shields.io/badge/Qt-6-41CD52?style=for-the-badge&logo=qt&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-Desktop-0078D4?style=for-the-badge&logo=windows&logoColor=white)
+![Spotify](https://img.shields.io/badge/Spotify-Compatible-1ED760?style=for-the-badge&logo=spotify&logoColor=white)
 
-Os caminhos óbvios não funcionaram:
+![Open Source](https://img.shields.io/badge/Source-Open-2ea44f?style=flat-square)
+![Architecture](https://img.shields.io/badge/Architecture-Native-blue?style=flat-square)
+![Privacy](https://img.shields.io/badge/Privacy-First-success?style=flat-square)
+![Spotify API](https://img.shields.io/badge/Spotify_API-Not_Required-red?style=flat-square)
+![Platform](https://img.shields.io/badge/Platform-x64-lightgrey?style=flat-square)
 
-- **API do Spotify:** apps em modo de desenvolvimento só aceitam uma lista pequena de contas liberadas à mão, e a liberação para o público é demorada. Para um projeto pessoal, isso trava todo mundo que não está na lista.
-- **Extensão de navegador:** funcionava, mas só com o Spotify Web aberto numa aba, e quase todo mundo usa o aplicativo de desktop. Instalar uma extensão "sem compactação" também espantava as pessoas.
-- **Last.fm:** depende de mais uma conta e de um scrobbler configurado.
+<br>
 
-A solução foi um programinha que roda no computador, lê a música do aplicativo do Spotify pelo próprio Windows e manda para o servidor só o mínimo: nome da música, artista, se está tocando e a posição. Sem cota de API, sem extensão, sem senha.
+[![Forkut](https://img.shields.io/badge/Conheça_o_Forkut-forkut.net-EC4899?style=for-the-badge)](https://forkut.net)
 
-Esta é a versão aberta do código, sem nenhum endereço fixo. Você aponta para o servidor que quiser e implementa os três endpoints descritos abaixo.
+[Visão geral](#-visão-geral) •
+[Recursos](#-recursos) •
+[Arquitetura](#-arquitetura) •
+[Integração](#-integração-com-servidores) •
+[Compilação](#-compilação) •
+[Privacidade](#-privacidade)
 
-## Como ele funciona
+</div>
 
-- **Leitura da música:** usa os controles de mídia do Windows (*System Media Transport Controls*, via C++/WinRT), os mesmos do painel de volume e da tela de bloqueio. Eles informam título, artista, play/pausa, posição e duração. Só são consideradas sessões cujo app tem "Spotify" no identificador.
-- **Plano B:** se o programa for compilado sem C++/WinRT, ou não houver sessão de mídia, ele usa o título da janela do `Spotify.exe`. Enquanto toca, o título é "Artista - Música"; pausado, volta a ser "Spotify Premium".
-- **Leitura numa thread separada:** as chamadas WinRT são bloqueantes, então a leitura acontece numa `QThread` a cada 4 segundos e a interface nunca trava.
-- **Envio:** manda a cada mudança (outra música, play ou pausa) e, enquanto toca, repete a cada 30 segundos. Em erro de rede, espera cada vez mais entre as tentativas (de 10 s até 5 min).
-- **Conexão com a conta (pareamento):** na primeira vez, o app pede um código ao servidor e abre o navegador numa página de confirmação. A pessoa, já logada no site, confirma, e o app recebe uma chave. Ninguém copia e cola senha ou token.
-- **Chave guardada com segurança:** fica no registro do usuário (`HKCU\Software\RichSong\RichSong`), cifrada com DPAPI (`CryptProtectData`). Só a mesma conta do Windows consegue ler.
-- **Bandeja:** status atual, abrir perfil, conectar outra conta, iniciar com o Windows e sair. Os avisos usam as notificações nativas.
-- **Uma cópia por vez:** com `QLocalServer`. Abrir de novo só avisa a cópia que já está rodando.
-- **Instalação sem administrador:** em `%LOCALAPPDATA%\RichSong`, com inicialização automática em `HKCU\...\Run`. Pelo instalador (Inno Setup) ou sozinho: se for aberto de outra pasta, como Downloads, ele se copia para lá.
+---
 
-## O que o servidor precisa ter
+## 📖 Visão geral
 
-Todas as requisições usam `PUT` com corpo JSON. O app nunca envia cookies.
+O **Forkut RichSong** é uma aplicação desktop para Windows,
+desenvolvida em **C++17 e Qt 6**, que identifica a música
+reproduzida pelo aplicativo nativo do Spotify e disponibiliza
+essas informações para um servidor remoto.
 
-### 1. Iniciar o pareamento
+A aplicação funciona silenciosamente em segundo plano,
+integrada à bandeja do sistema, utilizando os próprios
+recursos de gerenciamento de mídia do Windows.
 
-`PUT /api/music/desktop`
+> [!IMPORTANT]
+> O RichSong não utiliza a API do Spotify, não solicita
+> credenciais da plataforma e não precisa de extensões
+> de navegador para funcionar.
 
-```json
-{ "action": "start", "name": "NOME-DO-PC" }
+Esta é a implementação aberta do RichSong, sem dependência
+obrigatória da infraestrutura do Forkut. Qualquer desenvolvedor
+pode integrá-la ao seu próprio projeto.
+
+---
+
+## 🌐 O projeto Forkut
+
+O [Forkut](https://forkut.net) é uma rede social independente
+inspirada no clássico Orkut, desenvolvida com foco em
+comunidades, interação social, personalização e comunicação
+em tempo real.
+
+O RichSong nasceu da necessidade de disponibilizar uma
+integração musical acessível a todos os usuários, sem depender
+das limitações impostas por serviços externos.
+
+### Por que desenvolver uma solução própria?
+
+| Solução | Limitação |
+| :--- | :--- |
+| Spotify Web API | Restrições de acesso e aprovação para uso público. |
+| Extensão de navegador | Dependência do Spotify Web e de uma extensão instalada. |
+| Last.fm | Necessidade de uma conta adicional e configuração de scrobbler. |
+| **RichSong** | **Comunicação direta com o sistema operacional, sem essas dependências.** |
+
+O objetivo é simples: permitir que o usuário compartilhe
+o que está ouvindo, sem complicações.
+
+---
+
+## ✨ Recursos
+
+- 🎵 Detecção automática da música reproduzida no Spotify.
+- ⚡ Envio de alterações de reprodução ao servidor.
+- 🖥️ Aplicação desktop nativa em C++.
+- 🔐 Armazenamento de credenciais protegido por DPAPI.
+- 🔗 Pareamento de conta diretamente pelo navegador.
+- 🔄 Reconexão automática em caso de falhas de rede.
+- 📡 Comunicação HTTP com payloads JSON.
+- 🧵 Processamento assíncrono em thread dedicada.
+- 📌 Integração com a bandeja do Windows.
+- 🚀 Inicialização automática com o sistema operacional.
+- 📦 Instalação sem privilégios administrativos.
+- 🛡️ Controle de instância única.
+- 🌍 Compatibilidade com servidores personalizados.
+- 🔒 Nenhum acesso às credenciais do Spotify.
+
+---
+
+## 🏗️ Arquitetura
+
+O RichSong utiliza os controles de mídia disponibilizados
+nativamente pelo Windows através do
+**Global System Media Transport Controls (GSMTC)**.
+
+```mermaid
+flowchart TD
+    A[Spotify Desktop] --> B[Windows Media Transport Controls]
+    B --> C[RichSong Player]
+    A -. Fallback .-> D[Window Title Detection]
+    D --> C
+    C --> E[Dedicated QThread]
+    E --> F[Playback State Manager]
+    F --> G[RichSong HTTP Client]
+    G -->|HTTPS / JSON| H[Remote Server]
+    H --> I[User Profile]
 ```
 
-Resposta:
+A aplicação não intercepta o áudio, não injeta código no
+Spotify e não modifica seus arquivos.
 
-```json
-{ "ok": true, "code": "ABCD-EFGH", "device": "<64 hex: segredo do aparelho>",
-  "url": "https://seu-servidor/pagina-de-confirmacao?codigo=ABCD-EFGH", "interval": 3, "expires": 1765000000 }
+### Tecnologias utilizadas
+
+| Tecnologia | Responsabilidade |
+| :--- | :--- |
+| **C++17** | Linguagem principal da aplicação. |
+| **Qt 6** | Interface, networking e gerenciamento de threads. |
+| **C++/WinRT** | Integração com os controles de mídia do Windows. |
+| **Win32 API** | Integração com recursos nativos do sistema. |
+| **DPAPI** | Proteção local das credenciais. |
+| **CMake** | Configuração e gerenciamento da compilação. |
+| **Inno Setup** | Distribuição e instalação. |
+
+---
+
+## ⚙️ Funcionamento interno
+
+### Detecção de reprodução
+
+O RichSong consulta as sessões de mídia do Windows,
+considerando exclusivamente aquelas cujo identificador
+corresponde ao Spotify.
+
+As informações disponíveis incluem:
+
+- Título da música.
+- Nome do artista.
+- Estado de reprodução.
+- Posição atual.
+- Duração total da faixa.
+
+Caso os controles de mídia não estejam disponíveis,
+a aplicação utiliza o título da janela do `Spotify.exe`
+como mecanismo alternativo de detecção.
+
+> [!NOTE]
+> O mecanismo alternativo possui informações mais limitadas
+> que a integração nativa via C++/WinRT.
+
+### Processamento assíncrono
+
+As operações de leitura são executadas em uma `QThread`
+dedicada, evitando o bloqueio da interface durante
+as consultas ao sistema operacional.
+
+| Operação | Intervalo |
+| :--- | :--- |
+| Consulta de reprodução | 4 segundos |
+| Alteração de música | Envio após detecção |
+| Alteração de play/pause | Envio após detecção |
+| Atualização periódica | 30 segundos |
+| Reconexão após falha | 10 segundos a 5 minutos |
+
+O mecanismo de reconexão utiliza intervalos progressivos,
+reduzindo requisições desnecessárias durante períodos
+de indisponibilidade do servidor.
+
+---
+
+## 🔐 Autenticação e pareamento
+
+O RichSong utiliza um fluxo de autorização por dispositivo,
+eliminando a necessidade de inserir senhas diretamente
+na aplicação desktop.
+
+```mermaid
+sequenceDiagram
+    participant A as RichSong
+    participant S as Servidor
+    participant U as Usuário / Navegador
+
+    A->>S: Solicita código de pareamento
+    S-->>A: Código temporário + segredo
+    A->>U: Abre página de autorização
+    U->>S: Confirma dispositivo
+    A->>S: Consulta autorização
+    S-->>A: Token de acesso
+    A->>A: Protege token com DPAPI
+    A->>S: Envia informações musicais
 ```
 
-O app abre `url` no navegador. O servidor mostra o código e um botão de confirmar para a pessoa logada. Guarde só o hash do `device`.
+A chave de acesso é armazenada no registro do Windows:
 
-### 2. Esperar a confirmação
-
-`PUT /api/music/desktop`
-
-```json
-{ "action": "poll", "code": "ABCD-EFGH", "device": "<o segredo recebido>" }
+```text
+HKCU\Software\RichSong\RichSong
 ```
 
-Respostas possíveis:
+Sua proteção é realizada através da função
+`CryptProtectData`, utilizando a infraestrutura
+criptográfica nativa do Windows.
 
-- `{"status":"pending"}`: ainda não confirmou.
-- `{"status":"expired"}`: código vencido, já usado ou segredo errado.
-- `{"status":"ok","token":"<chave>","username":"fulano","profile":"https://seu-servidor/perfil"}`: entregue uma única vez.
+---
 
-O app aceita chaves no formato `<id numérico>.<64 hex>`.
+## 🔌 Integração com servidores
 
-### 3. Enviar a música
+O RichSong pode ser conectado a qualquer servidor
+que implemente o protocolo descrito nesta seção.
 
-`PUT /api/music/bridge` com o cabeçalho `X-RichSong-Key: <chave>`
+Não existe um endereço de servidor obrigatório
+ou fixado no código-fonte.
 
-```json
-{ "track": "Tempo Perdido", "artist": "Legião Urbana", "playing": true,
-  "duration_ms": 300000, "progress_ms": 61000, "via": "desktop" }
+### Protocolo
+
+| Propriedade | Valor |
+| :--- | :--- |
+| Transporte | HTTPS |
+| Método HTTP | PUT |
+| Formato | JSON |
+| Content-Type | application/json |
+| Autenticação | X-RichSong-Key |
+| Cookies | Não utilizados |
+
+### Endpoints
+
+| Método | Endpoint | Responsabilidade |
+| :--- | :--- | :--- |
+| `PUT` | `/api/music/desktop` | Iniciar pareamento |
+| `PUT` | `/api/music/desktop` | Consultar autorização |
+| `PUT` | `/api/music/bridge` | Atualizar reprodução |
+
+### 01 — Iniciar pareamento
+
+```http
+PUT /api/music/desktop
+Content-Type: application/json
 ```
 
-O app trata as respostas assim:
+**Request**
 
-- `200`: tudo certo.
-- `401`: chave revogada; o app esquece a chave e oferece conectar de novo.
-- `422`: dados recusados; o app não reenvia a mesma música.
-- `429` ou outros erros: o app tenta de novo mais tarde.
+```json
+{
+    "action": "start",
+    "name": "NOME-DO-PC"
+}
+```
 
-O app não envia link nem capa da faixa, porque os controles de mídia do Windows não informam o ID do Spotify. Se quiser mostrar link e capa, procure "música + artista" no catálogo do Spotify do lado do servidor, com o token do próprio app (*client credentials*), que não tem limite de usuários.
+**Response**
 
-## Compilar
+```json
+{
+    "ok": true,
+    "code": "ABCD-EFGH",
+    "device": "<64 hex>",
+    "url": "https://seu-servidor/confirmacao?codigo=ABCD-EFGH",
+    "interval": 3,
+    "expires": 1765000000
+}
+```
 
-Requisitos no Windows:
+O servidor deve disponibilizar uma página de confirmação
+para o usuário autenticado.
 
-- Visual Studio 2022 com "Desenvolvimento para desktop com C++" (para C++/WinRT);
-- Qt 6.5 ou mais novo para MSVC 2022 64-bit;
-- CMake;
-- Inno Setup 6 (opcional, só para gerar o instalador).
+> [!CAUTION]
+> Armazene apenas o hash do segredo do dispositivo.
+> Os códigos de pareamento devem possuir validade limitada,
+> proteção contra tentativas excessivas e utilização única.
+
+### 02 — Consultar autorização
+
+```http
+PUT /api/music/desktop
+Content-Type: application/json
+```
+
+**Request**
+
+```json
+{
+    "action": "poll",
+    "code": "ABCD-EFGH",
+    "device": "<segredo-do-dispositivo>"
+}
+```
+
+**Possíveis respostas**
+
+Aguardando autorização:
+
+```json
+{
+    "status": "pending"
+}
+```
+
+Código expirado ou inválido:
+
+```json
+{
+    "status": "expired"
+}
+```
+
+Dispositivo autorizado:
+
+```json
+{
+    "status": "ok",
+    "token": "<chave-de-acesso>",
+    "username": "usuario",
+    "profile": "https://seu-servidor/perfil"
+}
+```
+
+O formato esperado para o token é:
+
+```text
+<id numérico>.<64 caracteres hexadecimais>
+```
+
+O token deve ser entregue apenas uma vez.
+
+### 03 — Atualizar reprodução
+
+```http
+PUT /api/music/bridge
+Content-Type: application/json
+X-RichSong-Key: <token>
+```
+
+**Request**
+
+```json
+{
+    "track": "Tempo Perdido",
+    "artist": "Legião Urbana",
+    "playing": true,
+    "duration_ms": 300000,
+    "progress_ms": 61000,
+    "via": "desktop"
+}
+```
+
+### Códigos de resposta
+
+| HTTP | Status | Comportamento |
+| :--- | :--- | :--- |
+| `200` | OK | Reprodução atualizada. |
+| `401` | Unauthorized | Remove a chave e solicita novo pareamento. |
+| `422` | Unprocessable Content | Descarta o envio recusado. |
+| `429` | Too Many Requests | Aguarda antes de tentar novamente. |
+| `5xx` | Server Error | Inicia o mecanismo de reconexão. |
+
+### Metadados adicionais
+
+Os controles de mídia do Windows não disponibilizam
+o identificador original da faixa no Spotify.
+
+Caso seja necessário apresentar capas de álbuns,
+links ou outros metadados, o servidor pode realizar
+uma consulta complementar ao catálogo do Spotify
+utilizando o fluxo `Client Credentials`, sujeito
+às regras e limites da API.
+
+Essa integração é opcional e independente do RichSong.
+
+---
+
+## 🛠️ Compilação
+
+### Requisitos
+
+![Visual Studio](https://img.shields.io/badge/Visual_Studio-2022-5C2D91?style=flat-square&logo=visualstudio)
+![Qt](https://img.shields.io/badge/Qt-6.5+-41CD52?style=flat-square&logo=qt)
+![CMake](https://img.shields.io/badge/CMake-Required-064F8C?style=flat-square&logo=cmake)
+![Inno Setup](https://img.shields.io/badge/Inno_Setup-6-orange?style=flat-square)
+
+- Windows com ambiente de desenvolvimento C++.
+- Visual Studio 2022 com desenvolvimento desktop C++.
+- Qt 6.5 ou superior para MSVC 2022 x64.
+- CMake.
+- Inno Setup 6, opcional para geração do instalador.
+
+### Build automatizado
+
+Execute no PowerShell:
 
 ```powershell
 .\compilar.ps1 -Qt C:\Qt\6.8.0\msvc2022_64
 ```
 
-Resultado:
+### Artefatos gerados
 
-- o programa e as DLLs do Qt ficam em `build\deploy`;
-- o instalador fica em `dist\RichSong-Instalador.exe`.
+```text
+build/
+└── deploy/
+    ├── RichSong.exe
+    └── Dependências do Qt
 
-Fora do MSVC (por exemplo, MinGW), o projeto compila sem os controles de mídia e usa só o título da janela.
-
-## Opções de linha de comando
-
-| Opção | O que faz |
-|---|---|
-| `--servidor URL` | Endereço do servidor (só `https://`, ou `http://localhost` / `http://127.0.0.1` para testes). Sem ela, o app usa o último salvo ou pergunta. |
-| `--reconectar` | Esquece a chave atual e faz o pareamento de novo. |
-| `--sem-instalar` | Roda da pasta atual, sem se copiar e sem ligar a inicialização automática. |
-| `--desinstalar` | Remove a inicialização automática e apaga a configuração. |
-
-## Estrutura
-
-```
-src/main.cpp       argumentos, cópia única, instalação, escolha do servidor
-src/App.*          bandeja, pareamento e laço de envio
-src/Player.*       leitura do Spotify (controles de mídia do Windows + título da janela)
-src/Servidor.*     cliente HTTP (PUT JSON)
-src/Sistema.*      instalação, iniciar com o Windows, DPAPI
-recursos/          ícone, versão do executável (.rc) e recursos do Qt
-instalador.iss     instalador Inno Setup (sem administrador)
-compilar.ps1       compila, roda windeployqt e gera o instalador
+dist/
+└── RichSong-Instalador.exe
 ```
 
-## Privacidade
+> [!NOTE]
+> Compilações realizadas fora do MSVC, como MinGW,
+> utilizam exclusivamente o mecanismo alternativo
+> de detecção pelo título da janela.
 
-O app envia só o nome da música, o artista, se está tocando e a posição. Nada mais sai do computador. Não lê arquivos, histórico, conta do Spotify nem outras janelas além da do próprio Spotify.
+---
+
+## 💻 Interface de linha de comando
+
+| Argumento | Descrição |
+| :--- | :--- |
+| `--servidor URL` | Define o endereço do servidor remoto. |
+| `--reconectar` | Remove a chave atual e inicia novo pareamento. |
+| `--sem-instalar` | Executa sem instalação ou inicialização automática. |
+| `--desinstalar` | Remove a configuração e a inicialização automática. |
+
+### Exemplos
+
+Conectar a um servidor personalizado:
+
+```powershell
+.\RichSong.exe --servidor https://seu-servidor.com
+```
+
+Executar em ambiente de desenvolvimento:
+
+```powershell
+.\RichSong.exe --servidor http://localhost:8080 --sem-instalar
+```
+
+Reconectar uma conta:
+
+```powershell
+.\RichSong.exe --reconectar
+```
+
+> [!IMPORTANT]
+> Conexões HTTP sem criptografia são permitidas
+> exclusivamente para `localhost` e `127.0.0.1`.
+
+---
+
+## 📂 Estrutura do projeto
+
+```text
+RichSong/
+│
+├── src/
+│   ├── main.cpp
+│   ├── App.*
+│   ├── Player.*
+│   ├── Servidor.*
+│   └── Sistema.*
+│
+├── recursos/
+│
+├── instalador.iss
+├── compilar.ps1
+├── CMakeLists.txt
+└── README.md
+```
+
+| Componente | Responsabilidade |
+| :--- | :--- |
+| `main.cpp` | Inicialização, argumentos e controle de instância. |
+| `App.*` | Bandeja, pareamento e gerenciamento de reprodução. |
+| `Player.*` | Integração com Spotify e controles de mídia. |
+| `Servidor.*` | Comunicação HTTP e processamento JSON. |
+| `Sistema.*` | Instalação, inicialização automática e DPAPI. |
+| `recursos/` | Recursos visuais e informações do executável. |
+| `instalador.iss` | Configuração do instalador Windows. |
+| `compilar.ps1` | Automação de build e distribuição. |
+
+---
+
+## 📦 Instalação
+
+O RichSong é instalado no diretório do próprio usuário:
+
+```text
+%LOCALAPPDATA%\RichSong
+```
+
+A inicialização automática utiliza:
+
+```text
+HKCU\Software\Microsoft\Windows\CurrentVersion\Run
+```
+
+Não são necessários privilégios administrativos.
+
+O controle de instância única é realizado através
+de `QLocalServer`, impedindo a execução simultânea
+de múltiplas cópias da aplicação.
+
+---
+
+## 🛡️ Privacidade
+
+**Privacidade não é um recurso adicional. É parte da arquitetura.**
+
+O RichSong foi projetado para transmitir apenas as
+informações necessárias ao funcionamento da integração.
+
+| Informação | Coletada |
+| :--- | :---: |
+| Nome da música | ✅ |
+| Nome do artista | ✅ |
+| Estado de reprodução | ✅ |
+| Posição e duração | ✅ |
+| Nome do computador durante o pareamento | ✅ |
+| Senha do Spotify | ❌ |
+| Histórico da conta | ❌ |
+| Playlists pessoais | ❌ |
+| Arquivos pessoais | ❌ |
+| Áudio reproduzido | ❌ |
+| Cookies do navegador | ❌ |
+| Conteúdo de outras aplicações | ❌ |
+
+A aplicação utiliza um segredo temporário durante
+o pareamento e uma chave de acesso nas comunicações
+autenticadas com o servidor configurado.
+
+---
+
+## 🤝 Contribuições
+
+Contribuições, sugestões, melhorias e correções
+são bem-vindas.
+
+Caso encontre algum problema, abra uma **Issue**
+descrevendo o comportamento encontrado e, se possível,
+inclua informações sobre o ambiente de execução.
+
+Pull Requests também são bem-vindos.
+
+---
+
+## 📄 Aviso legal
+
+O RichSong é um projeto independente e não possui
+afiliação, patrocínio ou associação oficial com
+Spotify AB, Microsoft Corporation ou The Qt Company.
+
+As marcas mencionadas pertencem aos seus
+respectivos proprietários.
+
+---
+
+<div align="center">
+
+### Built for music. Designed for privacy.
+
+Desenvolvido por **Wenderson Dias**
+
+Originalmente desenvolvido para o ecossistema **Forkut**.
+
+<br>
+
+[![Forkut](https://img.shields.io/badge/Forkut-Visitar_plataforma-EC4899?style=for-the-badge)](https://forkut.net)
+[![GitHub](https://img.shields.io/badge/GitHub-Desenvolvedor-181717?style=for-the-badge&logo=github)](https://github.com/welabsdev)
+
+<br>
+
+<sub>Forkut RichSong — Native desktop music presence.</sub>
+
+</div>
