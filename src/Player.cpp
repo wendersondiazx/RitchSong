@@ -1,6 +1,5 @@
 #include "Player.h"
 
-#include <windows.h>
 #include <QDateTime>
 #include <QFileInfo>
 #include <QHash>
@@ -9,6 +8,16 @@
 #include <string>
 #include <QStringList>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+#ifndef Q_OS_WIN
+#include <QDBusArgument>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusInterface>
+#include <QDBusReply>
+#endif
 #ifdef RICHSONG_SMTC
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
@@ -31,7 +40,11 @@ void PlayerReader::poll()
 {
     Track t;
     bool running = false;
+#ifdef Q_OS_WIN
     if (!readMediaControls(t, running)) readWindowTitle(t, running);
+#else
+    readMpris(t, running);
+#endif
     emit read(t, running);
 }
 
@@ -85,6 +98,7 @@ bool PlayerReader::readMediaControls(Track &out, bool &running)
 #endif
 }
 
+#ifdef Q_OS_WIN
 // ---------------------------------------------------------------------------
 // Reserva: título da janela do Spotify.exe ("Artista - Música" tocando; "Spotify Premium" pausado)
 // ---------------------------------------------------------------------------
@@ -138,4 +152,43 @@ bool PlayerReader::readWindowTitle(Track &out, bool &running)
         }
     }
     return false;
+}
+#else
+bool PlayerReader::readWindowTitle(Track &, bool &) { return false; }
+#endif
+
+// ---------------------------------------------------------------------------
+// Linux: MPRIS (o Spotify publica a música no D-Bus da sessão)
+// ---------------------------------------------------------------------------
+bool PlayerReader::readMpris(Track &out, bool &running)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(out) Q_UNUSED(running)
+    return false;
+#else
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected() || !bus.interface()) return false;
+    static const QStringList names = {QStringLiteral("org.mpris.MediaPlayer2.spotify"), QStringLiteral("org.mpris.MediaPlayer2.spotifyd"), QStringLiteral("org.mpris.MediaPlayer2.ncspot")};
+    for (const QString &name : names) {
+        if (!bus.interface()->isServiceRegistered(name)) continue;
+        QDBusInterface props(name, QStringLiteral("/org/mpris/MediaPlayer2"), QStringLiteral("org.freedesktop.DBus.Properties"), bus);
+        props.setTimeout(1500);
+        const QDBusReply<QVariantMap> all = props.call(QStringLiteral("GetAll"), QStringLiteral("org.mpris.MediaPlayer2.Player"));
+        if (!all.isValid()) continue;
+        running = true;
+        const QVariantMap player = all.value();
+        QVariantMap meta;
+        const QVariant raw = player.value(QStringLiteral("Metadata"));
+        if (raw.canConvert<QDBusArgument>()) raw.value<QDBusArgument>() >> meta;
+        else meta = raw.toMap();
+        out.track = meta.value(QStringLiteral("xesam:title")).toString().trimmed();
+        out.artist = meta.value(QStringLiteral("xesam:artist")).toStringList().join(QStringLiteral(", ")).trimmed();
+        out.playing = player.value(QStringLiteral("PlaybackStatus")).toString() == QStringLiteral("Playing");
+        out.durationMs = meta.value(QStringLiteral("mpris:length")).toLongLong() / 1000;
+        const qint64 pos = player.value(QStringLiteral("Position")).toLongLong() / 1000;
+        if (pos > 0 && out.durationMs > 0) { out.progressMs = qMin(pos, out.durationMs); out.hasProgress = true; }
+        return out.valid();
+    }
+    return false;
+#endif
 }

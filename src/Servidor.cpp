@@ -15,8 +15,10 @@ void ServerClient::put(const QString &path, const QJsonObject &body, const QStri
     QNetworkRequest req(QUrl(m_server + path));
     req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     req.setRawHeader("Accept", "application/json");
-    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("RichSong/%1 (windows; Qt)").arg(QStringLiteral(RICHSONG_VERSION)));
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("RichSong/%1 (%2; Qt)").arg(QStringLiteral(RICHSONG_VERSION), QSysInfo::productType()));
     if (!key.isEmpty()) req.setRawHeader("X-RichSong-Key", key.toUtf8());
+    if (!m_deviceId.isEmpty()) req.setRawHeader("X-RichSong-Device", m_deviceId.toLatin1());
+    req.setRawHeader("X-RichSong-OS", QSysInfo::prettyProductName().left(60).toUtf8());
     req.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
     QNetworkReply *reply = m_net.put(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
     connect(reply, &QNetworkReply::finished, this, [reply, done] {
@@ -43,4 +45,9 @@ void ServerClient::sendTrack(const QString &key, const Track &t, Reply done)
         {"track", t.track.left(200)}, {"artist", t.artist.left(200)}, {"playing", t.playing},
         {"duration_ms", double(t.durationMs)}, {"progress_ms", double(t.progressMs)}, {"via", "desktop"},
     }, key, std::move(done));
+}
+
+void ServerClient::ping(const QString &key, Reply done)
+{
+    put(QStringLiteral("/api/music/bridge"), {{"ping", true}, {"via", "desktop"}}, key, std::move(done));
 }

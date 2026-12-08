@@ -8,6 +8,7 @@
 #include <QSystemTrayIcon>
 #include <QThread>
 #include <QTimer>
+#include "Atualizador.h"
 #include "Servidor.h"
 #include "Player.h"
 
@@ -34,12 +35,14 @@ private:
     void forgetToken(const QString &why);
     QString token() const;
 
-    ServerClient m_server;
+    ServerClient m_api;
     QSystemTrayIcon m_tray;
     QMenu m_menu;
     QAction *m_status = nullptr, *m_connect = nullptr, *m_auto = nullptr, *m_profile = nullptr;
     QThread m_readerThread;
     QTimer m_tick;
+    QTimer m_ping;
+    Atualizador *m_updater = nullptr;
 
     // pareamento
     bool m_pairing = false;

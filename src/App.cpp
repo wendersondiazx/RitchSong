@@ -6,6 +6,7 @@
 #include <QSettings>
 #include <QSysInfo>
 #include <QUrl>
+#include <QUuid>
 #include "Sistema.h"
 
 namespace {
@@ -16,9 +17,29 @@ const QRegularExpression &keyPattern() { static const QRegularExpression re(QStr
 App::App(const QString &server, bool reset, QObject *parent) : QObject(parent)
 {
     qRegisterMetaType<Track>();
-    m_server.setServer(server);
+    m_api.setServer(server);
     if (reset) config().remove(QStringLiteral("chave"));
+    { // ID aleatório desta instalação (só para contar computadores conectados; não identifica ninguém)
+        auto c = config();
+        QString id = c.value("dispositivo").toString();
+        if (!QRegularExpression(QStringLiteral("^[a-f0-9]{32}$")).match(id).hasMatch()) { id = QUuid::createUuid().toString(QUuid::Id128); c.setValue("dispositivo", id); }
+        m_api.setDevice(id);
+    }
     buildTray();
+
+    // Atualização automática
+    m_updater = new Atualizador(server, this);
+    connect(m_updater, &Atualizador::status, this, &App::setStatus);
+    connect(m_updater, &Atualizador::installing, this, [this](const QString &v) { notify(tr("Atualizando o RichSong para a versão %1…").arg(v)); });
+
+    // A cada 5 min sem enviar música, avisa que este computador continua ligado.
+    m_ping.setInterval(5 * 60 * 1000);
+    connect(&m_ping, &QTimer::timeout, this, [this] {
+        const QString tok = token();
+        if (tok.isEmpty() || m_sending || (m_lastSent.isValid() && m_lastSent.secsTo(QDateTime::currentDateTimeUtc()) < 240)) return;
+        m_api.ping(tok, [this](int status, const QJsonObject &) { if (status == 401) forgetToken(tr("Desconectado do servidor")); });
+    });
+    m_ping.start();
 
     auto *reader = new PlayerReader;
     reader->moveToThread(&m_readerThread);
@@ -38,7 +59,7 @@ App::App(const QString &server, bool reset, QObject *parent) : QObject(parent)
             setStatus(tr("O código expirou. Clique em “Conectar ao servidor”."));
             return;
         }
-        m_server.pollPairing(m_code, m_device, [this](int status, const QJsonObject &body) {
+        m_api.pollPairing(m_code, m_device, [this](int status, const QJsonObject &body) {
             if (!m_pairing || status != 200) return;
             const QString st = body.value("status").toString();
             if (st == "expired") {
@@ -52,17 +73,23 @@ App::App(const QString &server, bool reset, QObject *parent) : QObject(parent)
                 c.setValue("chave", Sistema::protect(key));
                 c.setValue("usuario", body.value("username").toString());
                 c.setValue("perfil", body.value("profile").toString());
+                c.sync();
+                Sistema::lockDown(c.fileName());
                 m_lastKey.clear();
                 m_connect->setText(tr("Conectar outra conta"));
                 setStatus(tr("Conectado como @%1 · aguardando o Spotify").arg(body.value("username").toString()));
-                notify(tr("Pronto! A música do Spotify deste computador vai aparecer no seu perfil."));
+                notify(tr("Pronto! A música do Spotify deste computador vai aparecer no seu perfil do servidor."));
                 emit pollPlayer();
             }
         });
     });
 
     if (token().isEmpty()) QTimer::singleShot(400, this, &App::pair);
-    else { setStatus(tr("Conectado como @%1 · abra o Spotify").arg(config().value("usuario").toString())); emit pollPlayer(); }
+    else {
+        setStatus(tr("Conectado como @%1 · abra o Spotify").arg(config().value("usuario").toString()));
+        emit pollPlayer();
+        QTimer::singleShot(5000, this, [this] { const QString tok = token(); if (!tok.isEmpty() && !m_lastSent.isValid()) m_api.ping(tok, [](int, const QJsonObject &) {}); });
+    }
 }
 
 App::~App()
@@ -82,19 +109,21 @@ void App::buildTray()
     m_menu.addSeparator();
     m_profile = m_menu.addAction(tr("Abrir meu perfil"), this, [this] {
         const QString p = config().value("perfil").toString();
-        QDesktopServices::openUrl(QUrl(p.startsWith(m_server.server()) ? p : m_server.server() + "/profile"));
+        QDesktopServices::openUrl(QUrl(p.startsWith(m_api.server()) ? p : m_api.server() + "/profile"));
     });
     m_connect = m_menu.addAction(token().isEmpty() ? tr("Conectar ao servidor") : tr("Conectar outra conta"), this, [this] {
         m_pairing = false; m_pairPoll.stop(); pair();
     });
-    m_auto = m_menu.addAction(tr("Iniciar com o Windows"));
+    m_auto = m_menu.addAction(tr("Iniciar com o computador"));
     m_auto->setCheckable(true);
     m_auto->setChecked(Sistema::autostartEnabled());
     connect(m_auto, &QAction::toggled, this, [](bool on) {
         Sistema::setAutostart(on, QApplication::applicationFilePath());
         config().setValue("iniciar", on);
     });
+    m_menu.addAction(tr("Procurar atualização"), this, [this] { if (m_updater) { setStatus(tr("Procurando atualização…")); m_updater->checkNow(true); } });
     m_menu.addSeparator();
+    m_menu.addAction(tr("Versão %1").arg(QStringLiteral(RICHSONG_VERSION)))->setEnabled(false);
     m_menu.addAction(tr("Sair"), qApp, &QApplication::quit);
     m_tray.setContextMenu(&m_menu);
     connect(&m_tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason r) {
@@ -123,7 +152,7 @@ void App::pair()
     if (m_pairing) return;
     m_pairing = true;
     setStatus(tr("Conectando ao servidor…"));
-    m_server.startPairing(QSysInfo::machineHostName(), [this](int status, const QJsonObject &body) {
+    m_api.startPairing(QSysInfo::machineHostName(), [this](int status, const QJsonObject &body) {
         if (status != 200 || !body.value("ok").toBool()) {
             m_pairing = false;
             setStatus(status == 0 ? tr("Sem conexão com o servidor. Tentando de novo…") : tr("O servidor recusou o pedido. Tente mais tarde."));
@@ -188,7 +217,7 @@ void App::send()
     if (tok.isEmpty()) return;
     m_sending = true;
     const Track t = m_last;
-    m_server.sendTrack(tok, t, [this, key, t](int status, const QJsonObject &body) {
+    m_api.sendTrack(tok, t, [this, key, t](int status, const QJsonObject &body) {
         m_sending = false;
         m_lastSent = QDateTime::currentDateTimeUtc();
         if (status == 200) {

@@ -26,6 +26,7 @@ signals:
 private:
     bool readMediaControls(Track &out, bool &running);
     bool readWindowTitle(Track &out, bool &running);
+    bool readMpris(Track &out, bool &running);
     bool m_apartment = false;
 };
 

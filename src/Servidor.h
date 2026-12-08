@@ -17,9 +17,12 @@ public:
     void startPairing(const QString &deviceName, Reply done);
     void pollPairing(const QString &code, const QString &device, Reply done);
     void sendTrack(const QString &key, const Track &track, Reply done);
+    void ping(const QString &key, Reply done); // "estou ligado": só versão e sistema, sem música
+    void setDevice(const QString &id) { m_deviceId = id; }
 
 private:
     void put(const QString &path, const QJsonObject &body, const QString &key, Reply done);
     QNetworkAccessManager m_net;
-    QString m_server = QString();
+    QString m_server; // definido em main.cpp (--servidor ou o que a pessoa digitou)
+    QString m_deviceId; // aleatório, gerado na instalação; não identifica a pessoa
 };

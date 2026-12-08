@@ -1,10 +1,10 @@
-// RichSong para Windows: fica perto do relógio e envia para um servidor a música que toca no Spotify do computador.
+// RichSong (Windows e Linux): fica perto do relógio e mostra no perfil do servidor a música do Spotify do computador.
 #include <QApplication>
 #include <QCommandLineParser>
-#include <QLocalServer>
-#include <QLocalSocket>
 #include <QInputDialog>
 #include <QLineEdit>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QMessageBox>
 #include <QProcess>
 #include <QSettings>
@@ -33,12 +33,12 @@ int main(int argc, char *argv[])
     if (args.isSet("desinstalar")) {
         Sistema::setAutostart(false, {});
         QSettings(QStringLiteral("RichSong"), QStringLiteral("RichSong")).clear();
-        QMessageBox::information(nullptr, QStringLiteral("RichSong"), QObject::tr("Pronto. O RichSong não inicia mais com o Windows e este computador foi desconectado."));
+        QMessageBox::information(nullptr, QStringLiteral("RichSong"), QObject::tr("Pronto. O RichSong não inicia mais com o computador e este computador foi desconectado."));
         return 0;
     }
 
     // Uma cópia por vez: se já está rodando, avisa a outra e sai.
-    const QString name = QStringLiteral("RichSong-") + qEnvironmentVariable("USERNAME");
+    const QString name = QStringLiteral("RichSong-") + qEnvironmentVariable("USERNAME", qEnvironmentVariable("USER"));
     {
         QLocalSocket probe;
         probe.connectToServer(name);
@@ -65,7 +65,7 @@ int main(int argc, char *argv[])
     }
 
     if (!QSystemTrayIcon::isSystemTrayAvailable()) {
-        QMessageBox::warning(nullptr, QStringLiteral("RichSong"), QObject::tr("A área de notificação do Windows não está disponível."));
+        QMessageBox::warning(nullptr, QStringLiteral("RichSong"), QObject::tr("A área de notificação (bandeja do sistema) não está disponível."));
     }
 
     // Servidor: --servidor URL, ou o salvo da última vez, ou pergunta na primeira execução.
